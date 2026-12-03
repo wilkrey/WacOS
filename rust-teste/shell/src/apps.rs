@@ -620,8 +620,8 @@ fn assinatura() -> String {
     }
     s_
 }
-/// relê as janelas; true se algo mudou
-pub fn refresh() -> bool {
+/// relê as janelas e sincroniza os itens do Dock quando a lista muda
+pub fn refresh() {
     let mut found: BTreeMap<String, Vec<AppWin>> = BTreeMap::new();
     let mut exe_of: HashMap<String, String> = HashMap::new();
     let mut order: Vec<String> = Vec::new();
@@ -805,10 +805,9 @@ pub fn refresh() -> bool {
     if salvar_perfis {
         save();
     }
-    if chrome_mudou {
-        crate::dock::icons_changed();
+    if chrome_mudou || before != assinatura() {
+        crate::dock::apps_refreshed(chrome_mudou);
     }
-    chrome_mudou || before != assinatura()
 }
 fn norm(s: &str) -> String {
     s.chars().filter(|c| c.is_alphanumeric()).flat_map(|c| c.to_lowercase()).collect()

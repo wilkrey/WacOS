@@ -141,7 +141,10 @@ fn atualiza_previa(hv: i32) {
         crate::previa::solta();
         return;
     }
-    let it = st.items[hv as usize];
+    let Some(&it) = st.items.get(hv as usize) else {
+        crate::previa::solta();
+        return;
+    };
     if it.kind != Kind::App {
         crate::previa::solta();
         return;
@@ -3463,11 +3466,14 @@ pub fn icons_changed() {
     each(icons_changed_v); // PR #355: em todos os Docks
 }
 fn icons_changed_v() {
-    d().bmps.clear();
-    d().custom_icon.clear();
+    clear_icon_cache(d());
     if !d().icons.0.is_null() {
         paint();
     }
+}
+fn clear_icon_cache(st: &mut D) {
+    st.bmps.clear();
+    st.custom_icon.clear();
 }
 pub fn reload_settings() {
     each(reload_settings_v); // PR #355: em todos os Docks
@@ -3698,17 +3704,41 @@ pub fn app_icon_target(h: HWND) -> RECT {
     }
     RECT::default()
 }
+/// A lista é compartilhada, inclusive quando o refresh começa dentro de um Dock.
+pub fn apps_refreshed(invalidate_icons: bool) {
+    let docks = views();
+    for &v in &docks {
+        let _g = UseView::new(v);
+        let st = d();
+        if invalidate_icons {
+            clear_icon_cache(st);
+        }
+        if !st.icons.0.is_null() {
+            build_items();
+        }
+    }
+    // Os itens guardam índices da lista: só desenha depois de refazer todos os Docks.
+    for v in docks {
+        let _g = UseView::new(v);
+        if !d().icons.0.is_null() {
+            redraw_apps_v();
+        }
+    }
+}
 /// apps mudaram
 pub fn update() {
     each(update_v); // PR #355: em todos os Docks
 }
 fn update_v() {
     build_items();
+    redraw_apps_v();
+}
+fn redraw_apps_v() {
     d().last_frame = 0.0;
     if animating() {
         ui::frame_clock(d().icons, WM_DOCKFRAME, true);
     }
-    paint();
+    paint_v();
 }
 /// app em tela cheia na frente: some (as miniaturas das minimizadas também)
 /// PR #355: tela cheia no monitor `fm` (ou tela travada): some o Dock daquele monitor
